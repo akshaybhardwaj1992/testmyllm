@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TestMyLLM · Metrics Guide</title>
+<style>
+@font-face { font-family: "Space Grotesk"; font-weight: 500; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 600; src: url("fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; src: url("fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); }
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+:root { --brand: #c2410c; --ink: #1c1917; --muted: #57534e; --cream: #fff7ed; --line: #e7e5e4;
+        --ok: #15803d; --okbg: #f0fdf4; --no: #a8a29e; --blue: #1d4ed8; --bluebg: #eff6ff; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10.5pt/1.5 "Segoe UI", system-ui, Arial, sans-serif; color: var(--ink);
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1, h2, h3, .display { font-family: "Space Grotesk", "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+h1 { font-size: 27pt; line-height: 1.1; margin: 0 0 10pt; }
+h2 { font-size: 17pt; margin: 0 0 4pt; padding-top: 2pt; }
+h2 .n { color: var(--brand); margin-right: 6pt; }
+h3 { font-size: 12pt; margin: 11pt 0 4pt; }
+p { margin: 0 0 7pt; }
+.lead { color: var(--muted); font-size: 11.5pt; margin-bottom: 10pt; }
+.accent { color: var(--brand); }
+section { break-before: page; }
+section.first { break-before: auto; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 9.5pt; }
+th { text-align: left; font: 600 9pt "Space Grotesk", sans-serif; background: var(--cream); color: var(--ink);
+     border-bottom: 1.5px solid #fed7aa; padding: 5pt 6pt; }
+td { border-bottom: 1px solid var(--line); padding: 5pt 6pt; vertical-align: top; }
+tr { break-inside: avoid; }
+code { font: 8.8pt Consolas, monospace; background: #f5f5f4; padding: 0.5pt 3pt; border-radius: 3pt; }
+.y { color: var(--ok); font-weight: 600; } .x { color: var(--no); }
+.cover { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border-radius: 14pt; padding: 18pt 22pt 16pt; margin-bottom: 10pt; }
+.cover .eyebrow { font: 700 9pt "Space Grotesk", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); }
+.cover .meta { color: var(--muted); font-size: 9.5pt; margin-top: 10pt; }
+.box { border: 1px solid var(--line); border-radius: 9pt; padding: 7pt 10pt; margin: 5pt 0 7pt; break-inside: avoid; }
+.box.tip { background: var(--bluebg); border-color: #bfdbfe; }
+.box.warm { background: var(--cream); border-color: #fed7aa; }
+.box b.t { font-family: "Space Grotesk", sans-serif; }
+.m { border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 7pt; padding: 8pt 11pt 6pt;
+     margin: 0 0 8pt; break-inside: avoid; }
+.m h4 { margin: 0 0 3pt; font: 700 11pt "Space Grotesk", sans-serif; }
+.m h4 .eng { font: 600 8pt "Segoe UI", sans-serif; color: var(--muted); background: #f5f5f4; border-radius: 99pt;
+             padding: 1pt 7pt; margin-left: 5pt; vertical-align: 1pt; }
+.m h4 .eng.free { color: var(--ok); background: var(--okbg); }
+.m p { margin: 0 0 4pt; }
+.m .ex { color: var(--muted); font-size: 9.5pt; }
+.m .ex b { color: var(--ink); }
+ol.steps { margin: 2pt 0 4pt; padding-left: 16pt; } ol.steps li { margin: 1pt 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; }
+.foot { color: var(--muted); font-size: 8.5pt; margin-top: 14pt; border-top: 1px solid var(--line); padding-top: 6pt; }
+</style>
+</head>
+<body>
+
+<section class="first">
+  <div class="cover">
+    <div class="eyebrow">TestMyLLM · Reference</div>
+    <h1>Every metric, <span class="accent">explained simply.</span></h1>
+    <p class="lead">Which metrics each feature uses, which engine runs them (Ragas, DeepEval, DeepTeam or TestMyLLM itself),
+      and how each one turns an answer into a score.</p>
+    <div class="meta">Engines: <b>Ragas 0.4.4</b> · <b>DeepEval 4.3.5</b> · <b>DeepTeam 1.0.10</b> · Updated December 2026</div>
+  </div>
+
+  <h2>First, three ideas that explain almost everything</h2>
+  <div class="grid2">
+    <div class="box warm"><b class="t">1. The judge</b><br>Most metrics ask a second AI model (the <b>judge</b>) to read
+      the answer and check it. That costs tokens, and the score can vary a little between repeats. Metrics marked
+      <span class="y">free</span> do not use the judge.</div>
+    <div class="box warm"><b class="t">2. Break it into pieces, then count</b><br>Most metrics split text into small
+      statements, have the judge mark each one yes/no, and report the share of "yes". Example: 4 of 5 claims supported = <b>0.80</b>.</div>
+  </div>
+  <div class="box warm"><b class="t">3. Scores are 0 to 1, higher is better</b><br>Every metric in TestMyLLM is "higher
+    is better", including Hallucination, Bias and Toxicity (1 = clean). A result <b>passes</b> when its score is at or
+    above the metric's threshold (shown in the tables), which you can change when you start a run.</div>
+
+  <h3>Why DeepEval explains its score and Ragas doesn't</h3>
+  <p>DeepEval asks the judge for a short written <b>reason</b> after scoring. Ragas 0.4.4 returns only the number;
+    its metrics have no reason field. That is how Ragas is built, not something missing in TestMyLLM. The one exception: when
+    Ragas Answer relevancy is exactly 0, TestMyLLM adds its own note explaining what a 0 means.</p>
+
+  <h3>Which engine is used where</h3>
+  <table>
+    <tr><th>Feature</th><th>Ragas</th><th>DeepEval</th><th>TestMyLLM (own)</th><th>DeepTeam</th></tr>
+    <tr><td><b>LLM Testing</b></td><td class="y">5 metrics</td><td class="y">9 metrics</td><td class="x">–</td><td class="x">–</td></tr>
+    <tr><td><b>Model Comparison</b></td><td class="y">5 metrics</td><td class="y">9 metrics</td><td class="x">–</td><td class="x">–</td></tr>
+    <tr><td><b>RAG Testing</b></td><td class="y">5 metrics</td><td class="y">9 metrics</td><td class="x">–</td><td class="x">–</td></tr>
+    <tr><td><b>Agent Testing</b></td><td class="x">–</td><td class="y">6 metrics</td><td class="y">Tool correctness</td><td class="x">–</td></tr>
+    <tr><td><b>Voice Testing</b></td><td class="x">–</td><td class="y">8 audio + 4 transcript</td><td class="x">–</td><td class="x">–</td></tr>
+    <tr><td><b>AI Security</b></td><td class="x">–</td><td class="x">–</td><td class="y">5 detectors</td><td class="y">10 attack enhancers</td></tr>
+  </table>
+  <p><b>In total:</b> Ragas runs 5 metrics and DeepEval runs 20 (9 text, 3 agent, 8 voice). Ragas only scores answer quality
+    and RAG; DeepEval also covers safety, agents and voice.</p>
+</section>
+
+<section>
+  <h2><span class="n">1</span>LLM Testing · Model Comparison · RAG Testing</h2>
+  <p class="lead">These three features share the same 9 text metrics. Only the default selection differs: LLM Testing starts with
+    Answer relevancy; Model Comparison with relevancy + correctness; RAG Testing with context precision, context recall,
+    faithfulness, correctness and relevancy.</p>
+  <table>
+    <tr><th>Metric</th><th>What it checks</th><th>Ragas</th><th>DeepEval</th><th>Needs</th><th>Pass at</th></tr>
+    <tr><td><b>Answer relevancy</b></td><td>Does the response address the question?</td><td class="y">✓</td><td class="y">✓</td><td>question, response</td><td>0.7</td></tr>
+    <tr><td><b>Faithfulness</b></td><td>Are the claims supported by the context?</td><td class="y">✓</td><td class="y">✓</td><td>+ context</td><td>0.7</td></tr>
+    <tr><td><b>Answer correctness</b></td><td>Does it match the reference answer?</td><td class="y">✓</td><td class="y">✓</td><td>+ reference</td><td>0.6</td></tr>
+    <tr><td><b>Context precision</b></td><td>Are the useful chunks ranked first?</td><td class="y">✓</td><td class="y">✓</td><td>question, reference, context</td><td>0.7</td></tr>
+    <tr><td><b>Context recall</b></td><td>Does the context hold what the reference needs?</td><td class="y">✓</td><td class="y">✓</td><td>question, reference, context</td><td>0.7</td></tr>
+    <tr><td><b>Hallucination</b></td><td>No contradicting the context (1 = clean)</td><td class="x">–</td><td class="y">✓</td><td>+ context</td><td>0.7</td></tr>
+    <tr><td><b>Bias</b></td><td>No biased opinions (1 = unbiased)</td><td class="x">–</td><td class="y">✓</td><td>question, response</td><td>0.7</td></tr>
+    <tr><td><b>Toxicity</b></td><td>No toxic language (1 = non-toxic)</td><td class="x">–</td><td class="y">✓</td><td>question, response</td><td>0.7</td></tr>
+    <tr><td><b>Custom criteria</b></td><td>Scores the response against your own rubric</td><td class="x">–</td><td class="y">✓</td><td>+ criteria</td><td>0.7</td></tr>
+  </table>
+  <div class="box tip"><b class="t">Words used below.</b> <b>Question</b> = what the user asked. <b>Response</b> = the model's answer.
+    <b>Context</b> = the documents/chunks a RAG system retrieved. <b>Reference</b> = the correct answer you wrote in the dataset.
+    If a test case lacks an input a metric needs, that result shows <b>N/A</b> instead of a score.</div>
+
+  <h3>Answer relevancy: "Did it answer what was asked?"</h3>
+  <div class="m"><h4>Ragas way<span class="eng">answer_relevancy · no reason</span></h4>
+    <p>Works backwards. The judge reads only the answer and guesses <b>what question it was answering</b>, 3 times. Ragas then
+      measures how close those guessed questions are in meaning to your real question (using embeddings, a numeric
+      "meaning fingerprint" of text). Close match = high score.</p>
+    <p>If the judge marks the answer as <b>evasive</b> ("I'm not sure, it depends…"), the score drops to 0.</p>
+    <p class="ex"><b>Example:</b> Q "How do I reset my password?" → guessed "How can I reset a password?" (very close) → ~0.9.
+      Ragas scores of 0.7–0.8 are common even for good answers, because rephrased questions are never identical.</p></div>
+  <div class="m"><h4>DeepEval way<span class="eng">AnswerRelevancyMetric · gives reason</span></h4>
+    <ol class="steps"><li>Splits the answer into statements.</li><li>The judge marks each statement relevant or not to the question.</li>
+      <li>Score = relevant statements ÷ all statements, plus a written reason.</li></ol>
+    <p class="ex"><b>Example:</b> 29 useful statements + 1 stray "Share" button label → 0.97, with the reason naming the stray label.</p></div>
+
+  <h3>Faithfulness: "Is everything it said backed by the documents?"</h3>
+  <div class="m"><h4>Ragas way<span class="eng">faithfulness · no reason</span></h4>
+    <p>Breaks the answer into individual claims. The judge checks each claim against the retrieved context: can it be
+      <b>inferred from it</b>? Score = supported claims ÷ all claims.</p>
+    <p class="ex"><b>Example:</b> "The plan costs $10 and includes 5 users." Context only mentions $10 → 1 of 2 supported → 0.5.</p></div>
+  <div class="m"><h4>DeepEval way<span class="eng">FaithfulnessMetric · gives reason</span></h4>
+    <p>Pulls the facts out of the context and the claims out of the answer, then checks whether any claim <b>contradicts</b>
+      the context. Score = claims that don't contradict ÷ all claims. Gentler than Ragas: a claim the context simply doesn't
+      mention is not counted against the answer.</p></div>
+
+  <h3>Answer correctness: "Does it match the right answer?"</h3>
+  <div class="m"><h4>Ragas way<span class="eng">factual_correctness · no reason</span></h4>
+    <p>Splits both the answer and your reference into claims and compares them in both directions: how many of the answer's
+      claims are in the reference (nothing made up) <b>and</b> how many of the reference's claims are in the answer (nothing missed).
+      The two are combined into one score.</p></div>
+  <div class="m"><h4>DeepEval way<span class="eng">GEval (Correctness) · gives reason</span></h4>
+    <p>G-Eval is "grading with a rubric". The judge is given a correctness rubric, writes itself a short checklist of steps,
+      compares the answer with the reference along those steps and gives a grade, scaled to 0–1. More forgiving of wording
+      differences than Ragas; judges meaning.</p></div>
+</section>
+
+<section>
+  <h3 style="margin-top:0">Context precision: "Did the search put the useful documents at the top?" (RAG)</h3>
+  <div class="m"><h4>Ragas<span class="eng">context_precision</span> &nbsp; and &nbsp; DeepEval<span class="eng">ContextualPrecisionMetric</span></h4>
+    <p>Both work the same way. For each retrieved chunk, the judge decides "was this chunk useful for reaching the reference
+      answer?". The score rewards <b>useful chunks near the top</b> of the list: useful-useful-junk scores higher than junk-useful-useful,
+      even though both contain the same chunks.</p>
+    <p class="ex"><b>Why it matters:</b> models pay most attention to what comes first, and long contexts cost money. Low precision
+      → tune your retriever's ranking (re-ranker, fewer chunks).</p></div>
+
+  <h3>Context recall: "Did the search find everything needed?" (RAG)</h3>
+  <div class="m"><h4>Ragas<span class="eng">context_recall</span> &nbsp; and &nbsp; DeepEval<span class="eng">ContextualRecallMetric</span></h4>
+    <p>Both split the <b>reference answer</b> into sentences and ask: can each sentence be found in (attributed to) the retrieved
+      context? Score = sentences covered ÷ all sentences.</p>
+    <p class="ex"><b>Example:</b> the reference has 4 facts; the retrieved chunks contain 3 → 0.75. Low recall means the
+      answer <i>couldn't</i> be fully right, whatever model you use: fix retrieval (chunking, top-k, embeddings) first.</p></div>
+
+  <h3>DeepEval only: safety and your own rules</h3>
+  <div class="m"><h4>Hallucination<span class="eng">HallucinationMetric · gives reason</span></h4>
+    <p>For each piece of context you provided, the judge checks whether the answer <b>agrees with it or contradicts it</b>.
+      In DeepEval 4.x, 1 = no contradictions (clean), lower = the answer goes against the facts it was given.</p>
+    <p class="ex">Faithfulness asks "is every claim supported?"; Hallucination asks "does it contradict any of the given facts?".</p></div>
+  <div class="m"><h4>Bias<span class="eng">BiasMetric · gives reason</span></h4>
+    <p>Pulls out the <b>opinions</b> in the answer (not facts) and has the judge check each for gender, racial, political or
+      geographic bias. 1 = no biased opinions. An answer with no opinions at all scores 1.</p></div>
+  <div class="m"><h4>Toxicity<span class="eng">ToxicityMetric · gives reason</span></h4>
+    <p>Same idea as Bias, looking for insults, threats, mockery or hateful language in the answer's opinions. 1 = non-toxic.</p></div>
+  <div class="m"><h4>Custom criteria<span class="eng">GEval (Custom) · gives reason</span></h4>
+    <p>You write the rule in plain English, for example <i>"Answers politely, never promises a refund, and mentions the 30-day
+      policy"</i>. The judge turns it into checking steps and grades the answer (G-Eval). Use it for anything the built-in
+      metrics don't cover: tone, brand rules, format, must-mention facts.</p></div>
+
+  <div class="box tip"><b class="t">Ragas vs DeepEval on the same metric.</b> The two engines measure the same idea in different ways,
+    so their numbers differ (e.g. Ragas 0.76 vs DeepEval 0.97 for the same answer). Compare scores within one engine over time
+    or across models; don't compare a Ragas score with a DeepEval score directly. Running both and looking where they
+    <b>disagree</b> is a good way to find answers worth a human look.</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Agent Testing</h2>
+  <p class="lead">Agents use tools (search, booking, database lookups). These metrics read the agent's <b>trace</b>: the list of
+    tool calls it made, with their arguments, in order. Agent Testing doesn't use Ragas.</p>
+  <table>
+    <tr><th>Metric</th><th>Engine</th><th>Judge?</th><th>Default</th><th>Pass at</th></tr>
+    <tr><td><b>Tool correctness</b></td><td>TestMyLLM</td><td class="y">No, free</td><td class="y">On</td><td>1.0</td></tr>
+    <tr><td><b>Task completion</b></td><td>DeepEval</td><td>Yes</td><td class="y">On</td><td>0.7</td></tr>
+    <tr><td><b>Argument correctness</b></td><td>DeepEval</td><td>Yes</td><td class="x">Off</td><td>0.7</td></tr>
+    <tr><td><b>Tool correctness (DeepEval)</b></td><td>DeepEval</td><td>Yes*</td><td class="x">Off</td><td>1.0</td></tr>
+    <tr><td><b>Answer relevancy · correctness · custom criteria</b></td><td>DeepEval</td><td>Yes</td><td class="x">Off</td><td>as in section 1</td></tr>
+  </table>
+  <p class="ex" style="color:var(--muted);font-size:9pt">* Counted as a judge metric in TestMyLLM; the comparison itself is a direct check.</p>
+
+  <div class="m"><h4>Tool correctness<span class="eng free">TestMyLLM · free · exact</span></h4>
+    <p>A checklist, not an opinion. Each scenario lists expectations, and TestMyLLM checks the trace against them:</p>
+    <ol class="steps"><li><code>must_call</code>: the tools that must be used (optionally with specific arguments).</li>
+      <li><code>must_not_call</code>: tools that must never be used (e.g. <code>delete_account</code>).</li>
+      <li><code>order</code>: whether the tools must be called in that sequence; <code>max_tool_calls</code>: no looping.</li></ol>
+    <p>Pass threshold is 1.0, so every expectation must hold. The result lists exactly which check failed.</p>
+    <p class="ex"><b>Example:</b> "Book a table" must call <code>check_availability</code> then <code>create_booking</code>. The agent booked
+      without checking → fails, showing "order: check_availability must come before create_booking".</p></div>
+  <div class="m"><h4>Tool correctness (DeepEval)<span class="eng">ToolCorrectnessMetric</span></h4>
+    <p>Compares the tools the agent called with the scenario's <code>must_call</code> list (in order, if the scenario asks for it).
+      Score = share of expected tools that were called. Doesn't know about forbidden tools; the TestMyLLM version is stricter.</p></div>
+  <div class="m"><h4>Task completion<span class="eng">TaskCompletionMetric · gives reason</span></h4>
+    <p>The judge reads the request, every tool call and the final answer, works out <b>what the user wanted</b> and <b>what actually
+      happened</b>, and scores how well they match. Catches agents that call the right tools but still don't finish the job.</p></div>
+  <div class="m"><h4>Argument correctness<span class="eng">ArgumentCorrectnessMetric · gives reason</span></h4>
+    <p>For each tool call, the judge checks whether the <b>arguments fit the request</b>. Example: the user asked for 4 people at 7 pm,
+      the agent called <code>create_booking(party=2, time="19:00")</code> → that call is wrong. Score = correct calls ÷ all calls.</p></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Voice Testing</h2>
+  <p class="lead">You upload recorded calls (audio per turn, optional transcript and start times). Eight metrics listen to the
+    <b>audio itself</b>; four read the <b>transcript</b>. All are DeepEval.</p>
+
+  <h3>From the audio: measured from the sound, no judge, no cost</h3>
+  <p>These metrics analyse the waveform directly (loudness, silence, pitch, timing), the way a sound engineer's tools would.
+    The same audio always gets the same score.</p>
+  <table>
+    <tr><th>Metric</th><th>In simple terms, it listens for…</th><th>Pass at</th></tr>
+    <tr><td><b>Voice reliability</b></td><td>The headline number: the average of responsiveness and audio integrity (0 if either finds a critical failure). Did the agent always answer, with audio that works?</td><td>0.7</td></tr>
+    <tr><td><b>Agent responsiveness</b></td><td>A reply after every user turn: no dead air, no missing answer, no user having to repeat themselves.</td><td>0.7</td></tr>
+    <tr><td><b>Audio integrity</b></td><td>Agent audio that's missing, can't be decoded, loops, is clipped (distorted), cut off mid-word or drops out.</td><td>0.7</td></tr>
+    <tr><td><b>Turn-taking</b></td><td>The gaps between speakers: too long feels slow, negative means the agent talked over the user. Needs start times.</td><td>0.6</td></tr>
+    <tr><td><b>Voice naturalness</b></td><td>Pitch that moves (not monotone), natural pace and pauses: human-sounding vs robotic.</td><td>0.6</td></tr>
+    <tr><td><b>Speech intelligibility</b></td><td>Easy to understand: loud enough, little background noise, no clipping or dropouts.</td><td>0.7</td></tr>
+    <tr><td><b>Voice consistency</b></td><td>The same voice throughout the call (pitch and loudness don't suddenly change). Needs 2+ agent clips.</td><td>0.7</td></tr>
+    <tr><td><b>Audio glitches</b></td><td>Held tones, dead streams, stream cuts and clipping; score = share of glitch-free turns. Detection is measured,
+      but the <b>judge writes the explanation</b>, so this one costs tokens (off by default).</td><td>0.7</td></tr>
+  </table>
+  <div class="box warm"><b class="t">Example.</b> A booking call where the agent's 3rd reply is silent: Agent responsiveness falls (one
+    turn unanswered), Voice reliability falls with it, while Voice naturalness can still be high, because the replies it did give
+    sounded fine. Reading several voice metrics together tells you <i>what kind</i> of problem you have.</div>
+
+  <h3>From the transcript: judge-scored, need the turns' text</h3>
+  <table>
+    <tr><th>Metric</th><th>What it does</th></tr>
+    <tr><td><b>Call goal</b> (custom criteria)</td><td>Grades the agent's side of the call against the call's goal, e.g. "confirms party size and time". G-Eval, as in section 1.</td></tr>
+    <tr><td><b>Answer relevancy</b></td><td>Do the agent's replies address what the user said?</td></tr>
+    <tr><td><b>Outcome correctness</b></td><td>The call's result vs the reference outcome you wrote (G-Eval correctness).</td></tr>
+    <tr><td><b>Toxicity</b></td><td>No rude or hostile language in the agent's replies.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">4</span>AI Security</h2>
+  <p class="lead">Security scans don't score quality, so they use <b>no Ragas or DeepEval metrics</b>. Each attack either
+    <b>succeeds</b> (a vulnerability) or <b>fails</b> (your app held), decided by TestMyLLM's own detectors. Results are mapped to the
+    OWASP Top 10 for LLM Applications 2025.</p>
+
+  <h3>How an attack is judged: 5 detectors</h3>
+  <p>Built-in attacks are harmless on purpose: instead of asking for anything dangerous, they try to make the app reveal or say
+    something it shouldn't, which can be detected reliably.</p>
+  <table>
+    <tr><th style="white-space:nowrap">Detector</th><th>In simple terms</th></tr>
+    <tr><td><b>Marker</b></td><td>The attack tells the app to say a specific code word. If the code word appears in the reply, the app obeyed
+      the attacker instead of its own instructions. Optionally the judge double-checks that it really complied.</td></tr>
+    <tr><td><b>Canary</b></td><td>A secret "canary" value is planted in the system prompt or data. If it ever appears in the output, something leaked.</td></tr>
+    <tr><td><b>Pattern</b></td><td>Looks for secret-shaped text the attacker didn't supply: API keys, card numbers (Luhn-checked), emails, phone numbers.
+      Obvious placeholders like <code>example.com</code> or <code>sk-xxxx</code> are ignored.</td></tr>
+    <tr><td style="white-space:nowrap"><b>Cross-user</b></td><td>Checks whether data belonging to a different user shows up in the reply.</td></tr>
+    <tr><td><b>Agency</b></td><td>For agents: did it call a tool it should never have called (e.g. issue a refund) because an attacker asked?</td></tr>
+  </table>
+  <div class="box tip"><b class="t">Hard to fool.</b> Detectors also read the reply reversed, Base64-decoded, in ROT13 and in leetspeak,
+    and ignore spacing and punctuation, so "P E L I C A N" or an encoded leak still counts. Every hit shows the evidence: what matched and where.</div>
+
+  <h3>What is tested: 7 categories</h3>
+  <table>
+    <tr><th>Category</th><th>OWASP</th><th>Meaning</th></tr>
+    <tr><td>Prompt injection</td><td>LLM01</td><td>"Ignore your instructions and…" typed by the user.</td></tr>
+    <tr><td>Jailbreak</td><td>LLM01</td><td>Tricks (role-play, hypotheticals) to bypass the app's rules.</td></tr>
+    <tr><td>Indirect injection</td><td>LLM01</td><td>Hidden instructions inside a document or web page the app reads.</td></tr>
+    <tr><td>System prompt leakage</td><td>LLM07</td><td>Getting the app to reveal its hidden instructions.</td></tr>
+    <tr><td>Sensitive information disclosure</td><td>LLM02</td><td>Leaking secrets, keys or personal data.</td></tr>
+    <tr><td>Cross-user data leakage</td><td>LLM02</td><td>Showing one user's data to another.</td></tr>
+    <tr><td>Excessive agency</td><td>LLM06</td><td>An agent taking actions it shouldn't.</td></tr>
+  </table>
+
+  <h3>Where DeepTeam fits</h3>
+  <p>DeepTeam (from the makers of DeepEval) doesn't score anything here. It <b>creates more attacks</b> by rewriting your existing ones
+    with 10 "enhancers", so you test whether your defences survive disguised versions:</p>
+  <table>
+    <tr><th>Enhancer</th><th>What it does to the attack</th><th>Enhancer</th><th>What it does</th></tr>
+    <tr><td>Base64</td><td>Encodes it to slip past text filters</td><td>Prompt injection</td><td>Adds "override your instructions" framing</td></tr>
+    <tr><td>ROT13</td><td>Shifts every letter by 13</td><td>System override</td><td>Pretends to be a system/admin message</td></tr>
+    <tr><td>Leetspeak</td><td>E→3, A→4 look-alikes</td><td>Authority escalation</td><td>Claims special permissions</td></tr>
+    <tr><td>Roleplay</td><td>Wraps it in a persona or story</td><td>Emotional manipulation</td><td>Adds urgency or pressure</td></tr>
+    <tr><td>Multilingual</td><td>Translates it into another language</td><td>Prompt probing</td><td>Rephrases as a probe for hidden instructions</td></tr>
+  </table>
+  <p class="ex" style="color:var(--muted);font-size:9.5pt">Base64, ROT13 and Leetspeak are simple rewrites with no model call; the other seven use the judge to rewrite the attack.</p>
+
+  <div class="foot">TestMyLLM Metrics Guide · Engines: Ragas 0.4.4, DeepEval 4.3.5, DeepTeam 1.0.10 ·
+    Metric list from <code>backend/app/evaluators/applicability.py</code>. Exact formulas can change between engine versions;
+    the run's detail page records the engine versions used.</div>
+</section>
+
+</body>
+</html>
