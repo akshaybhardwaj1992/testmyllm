@@ -12,8 +12,15 @@ import time
 from dataclasses import asdict
 
 from app.core.redact import redact
-from app.evaluators.applicability import METRICS, check
-from app.evaluators.base import EvalInputs, Evaluator, JudgeSettings, NormalizedMetricResult, status_for
+from app.evaluators.applicability import METRICS, check, uses_judge
+from app.evaluators.base import (
+    EvalInputs,
+    Evaluator,
+    JudgeSettings,
+    NormalizedMetricResult,
+    NotApplicableError,
+    status_for,
+)
 from app.evaluators.deepeval_evaluator import DeepEvalEvaluator
 from app.evaluators.agent_evaluator import TestMyLLMEvaluator
 from app.evaluators.ragas_evaluator import RagasEvaluator
@@ -98,10 +105,12 @@ async def run_metric(
     base = _base(metric, engine, version, threshold, repeat_index)
     judge = evaluator.judge
     attribution = ({"judge_model": judge.model, "judge_config": judge.public_config()}
-                   if getattr(evaluator, "uses_judge", True) else {})
+                   if getattr(evaluator, "uses_judge", True) and uses_judge(metric, engine) else {})
     t0 = time.perf_counter()
     try:
         es = await asyncio.wait_for(evaluator.score(metric, inputs, threshold), timeout=timeout_s)
+    except NotApplicableError as e:
+        return not_applicable(metric, engine, version, threshold, repeat_index, str(e) or "Not applicable")
     except TimeoutError:
         return NormalizedMetricResult(
             **base, **attribution, score=None, status="error",

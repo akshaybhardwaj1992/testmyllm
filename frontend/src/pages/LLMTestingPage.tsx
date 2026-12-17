@@ -246,7 +246,7 @@ function MetricSelector({ form, catalog }: { form: UseFormReturn<FormValues>; ca
           </div>
           <ul className="divide-y">
             {catalog
-              .filter((d) => d.engines.some((e) => e.engine === engine))
+              .filter((d) => d.engines.some((e) => e.engine === engine) && !d.engines.some((e) => e.requires.includes("audio")))
               .map((d) => {
                 const key = metricKey(d.name, engine);
                 const reason = applicability(d, engine, present);

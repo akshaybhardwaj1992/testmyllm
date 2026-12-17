@@ -169,7 +169,7 @@ def test_usage_falls_back_to_price_when_cost_not_reported():
 
 # ------------------------------------------------------------------ adapter contracts (real engine classes)
 RAGAS_METRICS = [m for m, d in applicability.METRICS.items() if d.impl("ragas")]
-DEEPEVAL_METRICS = [m for m, d in applicability.METRICS.items() if d.impl("deepeval")]
+DEEPEVAL_METRICS = [m for m, d in applicability.METRICS.items() if d.impl("deepeval") and m not in applicability.VOICE_METRICS]  # voice: test_voice.py
 # agent metrics (D31) need a trace and expectations; the other metrics ignore them
 AGENT_FULL = dataclasses.replace(
     FULL, tools_called=[{"name": "lookup_city", "args": {"country": "France"}, "output": "Paris", "side_effect": False}],

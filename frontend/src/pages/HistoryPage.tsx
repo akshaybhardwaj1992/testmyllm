@@ -15,6 +15,8 @@ const TYPES = [
   ["llm", "LLM response"],
   ["rag", "RAG"],
   ["benchmark", "Model comparison"],
+  ["agent", "Agent"],
+  ["voice", "Voice"],
   ["security", "Security scan"],
 ] as const;
 const STATUSES = [

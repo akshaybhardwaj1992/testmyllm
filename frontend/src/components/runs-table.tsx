@@ -14,7 +14,9 @@ export const runPath = (pid: number, r: Pick<Run, "id" | "run_type">) =>
     ? `/p/${pid}/security/runs/${r.id}`
     : r.run_type === "agent"
       ? `/p/${pid}/studio/agents/runs/${r.id}`
-      : `/p/${pid}/runs/${r.id}`;
+      : r.run_type === "voice"
+        ? `/p/${pid}/studio/voice/runs/${r.id}`
+        : `/p/${pid}/runs/${r.id}`;
 
 export function passRate(r: Run) {
   const decided = r.passed_tests + r.failed_tests + r.error_tests;

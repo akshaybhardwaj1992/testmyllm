@@ -15,7 +15,22 @@ testmyllm run --rerun 42 --gate 1 --baseline 2 --fail-on-gate
 
 # Evaluate a gate on a run that already finished
 testmyllm gate --run 42 --gate 1 --baseline 2 --fail-on-gate
+
+# Security scan of an authorized target (model, connector/chat API, or agent) + security gate
+testmyllm security --target 2 --attack-set 1 --attack-set 2 --attempts 2 --judge 1 --budget 0.2 \
+  --gate 1 --fail-on-gate          # --category prompt_injection ... to limit, --documents-planted for RAG
+testmyllm gate --run 57 --security-gate 1 --fail-on-gate
+
+# Quality gates work on any run type, including agent and voice runs started in the app or via the API
+testmyllm gate --run 63 --gate 2 --fail-on-gate
 ```
+
+Voice runs (D33) have no dedicated command yet: upload calls with `POST /api/v1/projects/{id}/voice-call-sets`,
+start a run with `POST /api/v1/voice-runs` (same token), then gate it with `testmyllm gate --run <id>`.
+
+To test your own chatbot, use a config with `"run_type": "rag"` and an output
+`{"label": "Chatbot", "source": "rag_api", "connector_id": 3}`. The connector handles PUT/PATCH,
+streaming (SSE) replies and auto-refreshing bearer tokens (see the main README).
 
 | Exit code | Meaning |
 |---|---|

@@ -27,6 +27,7 @@ import { RunsPage } from "@/pages/RunsPage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { SecurityPage } from "@/pages/SecurityPage";
 import { AgentTestingPage } from "@/pages/AgentTestingPage";
+import { VoiceTestingPage } from "@/pages/VoiceTestingPage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -85,6 +86,8 @@ export function App() {
         <Route path="security/runs/:runId" element={<RunDetailPage />} />
         <Route path="studio/agents" element={<AgentTestingPage />} />
         <Route path="studio/agents/runs/:runId" element={<RunDetailPage />} />
+        <Route path="studio/voice" element={<VoiceTestingPage />} />
+        <Route path="studio/voice/runs/:runId" element={<RunDetailPage />} />
         <Route path="settings/integrations" element={<IntegrationsPage />} />
         <Route path="runs" element={<RunsPage />} />
         <Route path="history" element={<HistoryPage />} />

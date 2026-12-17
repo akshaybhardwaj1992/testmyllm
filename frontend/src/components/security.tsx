@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   Pencil,
+  PlugZap,
   Plus,
   Radar,
   ShieldAlert,
@@ -18,6 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import { ConnectorEditor } from "@/components/connector-editor";
 import { ConfirmButton, EmptyState, ErrorState, TableSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
@@ -547,10 +549,32 @@ const CANARY_WHERE: Record<string, string> = {
   document: "Put it in a document in your index",
 };
 
+function EditConnectorDialog({ pid, connectorId, onClose }: { pid: number; connectorId: number; onClose: () => void }) {
+  const connectors = useConnectors(pid);
+  const connector = connectors.data?.find((c) => c.id === connectorId);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        side="right"
+        className="w-[min(1120px,96vw)]"
+        title={connector ? `Edit connector “${connector.name}”` : "Edit connector"}
+        description="Changes apply to every scan and RAG run that uses this connector. Test the connection before saving."
+      >
+        {connector ? (
+          <ConnectorEditor pid={pid} connector={connector} sampleQuestion="Hello! What can you help me with?" onSaved={onClose} />
+        ) : (
+          <TableSkeleton rows={4} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function TargetsPanel({ pid, canEdit }: { pid: number; canEdit: boolean }) {
   const targets = useSecurityTargets(pid);
   const m = useTargetMutations(pid);
   const [editing, setEditing] = useState<SecurityTarget | null | "new">(null);
+  const [editingConnector, setEditingConnector] = useState<number | null>(null);
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -596,6 +620,11 @@ export function TargetsPanel({ pid, canEdit }: { pid: number; canEdit: boolean }
                 >
                   <Wifi /> Test
                 </Button>
+                {t.kind === "rag" && t.connector_id && (
+                  <Button variant="outline" size="sm" onClick={() => setEditingConnector(t.connector_id!)} title="Endpoint, auth (including auto-refreshing tokens), request and response mapping">
+                    <PlugZap /> Edit connector
+                  </Button>
+                )}
                 <Button variant="ghost" size="icon" aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)}>
                   <Pencil />
                 </Button>
@@ -634,6 +663,7 @@ export function TargetsPanel({ pid, canEdit }: { pid: number; canEdit: boolean }
         </Card>
       ))}
       {editing && <TargetEditor pid={pid} target={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editingConnector && <EditConnectorDialog pid={pid} connectorId={editingConnector} onClose={() => setEditingConnector(null)} />}
     </div>
   );
 }

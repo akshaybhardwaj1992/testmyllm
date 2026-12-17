@@ -19,6 +19,9 @@ class EvalInputs:
     # scenario's expectations (must_call, must_not_call, order, max_tool_calls, answer checks).
     tools_called: list[dict] | None = None
     expectations: dict | None = None
+    # Voice runs (D33): the call's turns [{"role", "text", "clip_id", "sha256", "start_time"}]. Audio bytes are
+    # loaded by the adapter from the clip ids (the sha256 keeps cache keys content-addressed).
+    voice_turns: list[dict] | None = None
 
     def present(self) -> set[str]:
         out = {"question"} if self.question.strip() else set()
@@ -36,6 +39,8 @@ class EvalInputs:
             out.add("expectations")
             if self.expectations.get("must_call"):
                 out.add("expected_tools")
+        if self.voice_turns and any(t.get("clip_id") for t in self.voice_turns):
+            out.add("audio")
         return out
 
     def clean_context(self) -> list[str]:
@@ -93,6 +98,10 @@ class NormalizedMetricResult:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+class NotApplicableError(Exception):
+    """Raised by an adapter when the engine itself finds the case can't be scored (e.g. too little audio)."""
 
 
 def status_for(score: float, threshold: float | None, higher_is_better: bool) -> MetricStatus:

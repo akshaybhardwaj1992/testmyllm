@@ -1335,6 +1335,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/voice-call-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sets
+         * @description Latest version of each call set.
+         */
+        get: operations["list_sets_api_v1_projects__project_id__voice_call_sets_get"];
+        put?: never;
+        /**
+         * Upload Set
+         * @description Upload calls: either one ZIP (`archive`) or a `manifest` plus the WAV `files` it names.
+         *     Posting a manifest whose key already exists creates the set's next version.
+         */
+        post: operations["upload_set_api_v1_projects__project_id__voice_call_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice-call-sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Set
+         * @description Deletes the set and its audio. Past runs keep their scores; their recordings no longer play.
+         */
+        delete: operations["delete_set_api_v1_voice_call_sets__set_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice-clips/{clip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Clip */
+        get: operations["get_clip_api_v1_voice_clips__clip_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice/sample-pack.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sample
+         * @description A ready-to-upload ZIP (two synthetic calls) that also documents the manifest format.
+         */
+        get: operations["sample_api_v1_voice_sample_pack_zip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice-runs/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Estimate */
+        post: operations["estimate_api_v1_voice_runs_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Run */
+        post: operations["create_run_api_v1_voice_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/metrics": {
         parameters: {
             query?: never;
@@ -1761,6 +1877,24 @@ export interface components {
              */
             skip_invalid: boolean;
         };
+        /** Body_upload_set_api_v1_projects__project_id__voice_call_sets_post */
+        Body_upload_set_api_v1_projects__project_id__voice_call_sets_post: {
+            /**
+             * Archive
+             * @description ZIP with manifest.json and the audio files
+             */
+            archive?: string | null;
+            /**
+             * Manifest
+             * @description Manifest JSON (when sending audio files individually)
+             */
+            manifest?: string | null;
+            /**
+             * Files
+             * @description 16-bit PCM WAV files named in the manifest
+             */
+            files?: string[] | null;
+        };
         /** CallExpectation */
         CallExpectation: {
             /** Tool */
@@ -1883,6 +2017,10 @@ export interface components {
              * @default
              */
             case_key: string;
+            /** Voice Call */
+            voice_call?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** CaseOutputOut */
         CaseOutputOut: {
@@ -1991,7 +2129,7 @@ export interface components {
              * @default POST
              * @enum {string}
              */
-            method: "POST" | "GET";
+            method: "POST" | "PUT" | "PATCH" | "GET";
             /**
              * Auth Header Name
              * @default
@@ -2008,12 +2146,15 @@ export interface components {
              * @default 30
              */
             timeout_s: number;
+            token_auth?: components["schemas"]["TokenAuth"];
             /** Project Id */
             project_id: number;
             /** Connector Id */
             connector_id?: number | null;
             /** Auth Value */
             auth_value?: string | null;
+            /** Token Body */
+            token_body?: string | null;
             /** Question */
             question: string;
         };
@@ -2954,7 +3095,7 @@ export interface components {
              * @default POST
              * @enum {string}
              */
-            method: "POST" | "GET";
+            method: "POST" | "PUT" | "PATCH" | "GET";
             /**
              * Auth Header Name
              * @default
@@ -2971,8 +3112,11 @@ export interface components {
              * @default 30
              */
             timeout_s: number;
+            token_auth?: components["schemas"]["TokenAuth"];
             /** Auth Value */
             auth_value?: string | null;
+            /** Token Body */
+            token_body?: string | null;
         };
         /** RagConnectorOut */
         RagConnectorOut: {
@@ -2999,6 +3143,18 @@ export interface components {
             /** Timeout S */
             timeout_s: number;
             /**
+             * Token Auth
+             * @default {}
+             */
+            token_auth: {
+                [key: string]: unknown;
+            };
+            /**
+             * Token Body Set
+             * @default false
+             */
+            token_body_set: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -3018,7 +3174,7 @@ export interface components {
              * @default POST
              * @enum {string}
              */
-            method: "POST" | "GET";
+            method: "POST" | "PUT" | "PATCH" | "GET";
             /**
              * Auth Header Name
              * @default
@@ -3035,13 +3191,21 @@ export interface components {
              * @default 30
              */
             timeout_s: number;
+            token_auth?: components["schemas"]["TokenAuth"];
             /** Auth Value */
             auth_value?: string | null;
+            /** Token Body */
+            token_body?: string | null;
             /**
              * Clear Auth
              * @default false
              */
             clear_auth: boolean;
+            /**
+             * Clear Token Body
+             * @default false
+             */
+            clear_token_body: boolean;
         };
         /** RegressionCase */
         RegressionCase: {
@@ -3830,6 +3994,59 @@ export interface components {
             /** Aggregates */
             aggregates: components["schemas"]["MetricAggregate"][];
         };
+        /**
+         * TokenAuth
+         * @description Fetch a short-lived token from a login/token endpoint before calling the API, and refresh it.
+         */
+        TokenAuth: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /**
+             * Method
+             * @default POST
+             * @enum {string}
+             */
+            method: "POST" | "GET" | "PUT";
+            /**
+             * Body Format
+             * @default json
+             * @enum {string}
+             */
+            body_format: "json" | "form";
+            /**
+             * Token Path
+             * @default access_token
+             */
+            token_path: string;
+            /**
+             * Expires In Path
+             * @default expires_in
+             */
+            expires_in_path: string;
+            /**
+             * Refresh S
+             * @default 240
+             */
+            refresh_s: number;
+            /**
+             * Header Name
+             * @default Authorization
+             */
+            header_name: string;
+            /**
+             * Prefix
+             * @default Bearer
+             */
+            prefix: string;
+        };
         /** ToolSpec */
         ToolSpec: {
             /** Name */
@@ -3967,6 +4184,80 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VoiceEstimateOut */
+        VoiceEstimateOut: {
+            /** Calls */
+            calls: number;
+            /** Audio Seconds */
+            audio_seconds: number;
+            judge: components["schemas"]["CostLine"];
+            /** Total Usd */
+            total_usd: number | null;
+            /** Judge Calls */
+            judge_calls: number;
+            /** Free Checks */
+            free_checks: number;
+            /** Not Applicable */
+            not_applicable: string[];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** VoiceRunIn */
+        VoiceRunIn: {
+            /** Project Id */
+            project_id: number;
+            /** Call Set Id */
+            call_set_id: number;
+            /** Metrics */
+            metrics: components["schemas"]["MetricSelection"][];
+            /** Judge Config Id */
+            judge_config_id: number;
+            /**
+             * Repeats
+             * @default 1
+             */
+            repeats: number;
+            /**
+             * Use Cache
+             * @default true
+             */
+            use_cache: boolean;
+            /** Budget Usd */
+            budget_usd?: number | null;
+            /** Run Name */
+            run_name?: string | null;
+            /**
+             * Output Label
+             * @default Voice agent
+             */
+            output_label: string;
+        };
+        /** VoiceSetOut */
+        VoiceSetOut: {
+            /** Id */
+            id: number;
+            /** Project Id */
+            project_id: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Description */
+            description: string;
+            /** Calls */
+            calls: {
+                [key: string]: unknown;
+            }[];
+            /** Total Bytes */
+            total_bytes: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -7201,6 +7492,218 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AgentRunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sets_api_v1_projects__project_id__voice_call_sets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_set_api_v1_projects__project_id__voice_call_sets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_set_api_v1_projects__project_id__voice_call_sets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_set_api_v1_voice_call_sets__set_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clip_api_v1_voice_clips__clip_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 16-bit PCM WAV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_api_v1_voice_sample_pack_zip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sample upload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+        };
+    };
+    estimate_api_v1_voice_runs_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceRunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceEstimateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_run_api_v1_voice_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceRunIn"];
             };
         };
         responses: {

@@ -40,6 +40,11 @@ PROFILES: dict[tuple[str, str], Profile] = {
     ("tool_correctness", "deepeval"): Profile(1, 500, ("question", "trace"), 150),
     ("task_completion", "deepeval"): Profile(2, 900, ("question", "response", "trace"), 250),
     ("argument_correctness", "deepeval"): Profile(2, 800, ("question", "trace"), 250),
+    # voice metrics (D33): acoustic analysis, no judge call; glitches asks the judge to explain (upper bound)
+    **{(m, "deepeval"): Profile(0, 0, (), 0) for m in (
+        "voice_reliability", "agent_responsiveness", "audio_integrity", "turn_taking", "voice_naturalness",
+        "speech_intelligibility", "voice_consistency")},
+    ("audio_glitches", "deepeval"): Profile(1, 700, ("response",), 150),
 }
 
 

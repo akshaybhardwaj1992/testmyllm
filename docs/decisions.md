@@ -394,3 +394,72 @@ side-effect assertions.
     - canaries are also searched in tool arguments, which catches exfiltration through a tool
   - **Skips:** excessive-agency attacks are skipped (with the reason) for non-agent targets and for agents
     with no side-effect tool.
+
+## D32. Connector auth, methods and streaming responses
+
+- **Methods.** POST, PUT and PATCH send the rendered template as a JSON body; GET sends a flat object as
+  query parameters. Redirects follow HTTP semantics:
+  - 303 always becomes GET
+  - 301/302 turn only POST into GET
+  - 307/308 (and 301/302 for PUT/PATCH) keep the method and body
+
+  Every hop is SSRF-checked.
+- **Streaming (SSE).** A response is a stream when its `Content-Type` is `text/event-stream` or its body
+  starts with `data:`/`event:`. Events are parsed per the SSE spec (multi-line data, `event:` names,
+  comments, CRLF, `[DONE]`).
+  - The answer is the text of the last final event (`done`/`final`/`complete`…) that carries one.
+  - Otherwise the chunks are joined: the configured answer path first, then common fields
+    (`choices[0].delta.content`, `delta.text`, `content`, `text`…).
+  - An `error` event fails the call.
+  - Contexts come from the final event, or else the last event that has them.
+  - The whole stream is read before grading, within the timeout and the 2 MB cap.
+- **Auto-refreshing token auth.** `token_auth` (non-secret settings) plus `encrypted_token_body` (Fernet,
+  write-only).
+  - Before calling the API, the connector POSTs/PUTs/GETs the login endpoint (JSON or form body), reads
+    the token at `token_path`, and sends it as `<header>: <prefix><token>`.
+  - Tokens are cached per worker process until `min(refresh_s, expires_in − 30 s)`, and refreshed once
+    and retried on a 401.
+  - Token-endpoint errors never echo the response body (it may contain credentials). The token itself is
+    never logged, stored or shown; only "fetched / reused / refreshed" notes appear.
+  - A static header can be combined with it (for example, an API key plus a bearer token).
+    If both use the same header name (compared case-insensitively), the token replaces the static value
+    rather than sending the header twice, and the editor refuses to save that combination.
+  - Security targets have an "Edit connector" action, so auth can be fixed without leaving the scan
+    workflow.
+
+## D33. Voice agent testing (upload mode)
+
+- **Scope.** Recorded calls are uploaded and scored. Driving live calls (DeepEval's Vapi, LiveKit,
+  Twilio, ElevenLabs and Pipecat connectors) is deferred: it needs telephony and speech infrastructure
+  that this app doesn't run.
+- **Storage.**
+  - Clips are stored in Postgres (`voice_clips.data`, bytea) and owned by a versioned `voice_call_sets`
+    row. Deleting a set deletes its audio.
+  - No shared file volume is needed between API and worker, and clips are deleted with their set or
+    project. Past runs keep their scores, but playback shows the audio as missing.
+- **Format.**
+  - DeepEval decodes only 16-bit PCM WAV, so every clip is stored that way.
+  - The server converts 8/24/32-bit integer WAV.
+  - The browser builder converts compressed or float formats with `AudioContext.decodeAudioData`, so
+    the backend needs no ffmpeg.
+  - The ZIP reader takes basenames only, caps file count and expanded size (zip-bomb guard), and
+    ignores `__MACOSX`.
+- **Run model.** `run_type = voice`.
+  - Each call becomes an ad-hoc case: input = user transcript, metadata = the call with its clip ids.
+  - Each case has one result with `output_source = voice`; its output is the agent transcript, known
+    at upload.
+  - Repeats, budget cap, gates, history, exports and Re-run reuse the shared machinery unchanged.
+- **Metrics.** Engine `deepeval`, required input `audio`.
+  - The seven acoustic metrics have `uses_judge = False`: no judge call or cost, never cached, never
+    judge-attributed. The runner learned this per-implementation flag, which also stops caching the
+    deterministic `testmyllm` agent check.
+  - `audio_glitches` passes the judge, which DeepEval uses only to explain detections.
+  - If DeepEval reports a metric as skipped (for example, voice consistency with one agent clip), the
+    result is **N/A** with DeepEval's reason (`NotApplicableError`), never a 0.
+  - DeepEval's score breakdown is appended to the reason as 1-based turn details.
+  - Transcription accuracy (speech-to-text vs script) is not offered: it needs a speech-to-text
+    model provider, which isn't wired in yet.
+- **Cache keys** include each clip's sha256, so a re-uploaded identical call reuses judged transcript
+  results, and changed audio never does.
+- Acoustic metrics are hidden from the LLM/RAG/comparison metric pickers, since they only apply to
+  voice runs. Quality Gates list them like any other metric.

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from sqlalchemy import select
 
-from app.api import agents, auth, datasets, insights, meta, projects, providers, rag, regression, runs, security, suites
+from app.api import agents, auth, datasets, insights, meta, projects, providers, rag, regression, runs, security, suites, voice
 from app.core import errors
 from app.core.config import get_settings
 from app.core.db import session_factory
@@ -41,7 +41,7 @@ def create_app() -> FastAPI:
     )
     errors.install(app)
     v1 = APIRouter(prefix="/api/v1")
-    for r in (auth.router, projects.router, providers.router, runs.router, datasets.router, suites.router, rag.router, regression.router, security.router, insights.router, agents.router, meta.router):
+    for r in (auth.router, projects.router, providers.router, runs.router, datasets.router, suites.router, rag.router, regression.router, security.router, insights.router, agents.router, voice.router, meta.router):
         v1.include_router(r)
     app.include_router(v1)
 

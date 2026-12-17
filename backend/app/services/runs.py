@@ -420,7 +420,9 @@ def _filters(run_id: int, status: str | None, label: str | None, q: str | None,
     if q:
         like = f"%{q.strip()}%"
         cond.append(TestResult.test_case_id.in_(
-            select(TestCase.id).where(or_(TestCase.input.ilike(like), TestCase.expected_output.ilike(like)))))
+            select(TestCase.id).where(or_(TestCase.input.ilike(like), TestCase.expected_output.ilike(like),
+                                          # voice runs: calls are found by name (D33)
+                                          TestCase.case_metadata["call"]["name"].astext.ilike(like)))))
     if metric or engine or metric_status:
         sub = [MetricResult.test_result_id == TestResult.id]
         if metric:

@@ -22,6 +22,8 @@ import { toast } from "sonner";
 
 import { runPath } from "@/components/runs-table";
 import { TraceView, type Trace } from "@/components/agent-trace";
+import { VoiceCallView } from "@/components/voice-call";
+import type { VoiceCall } from "@/hooks/voice";
 import { SecurityReportView } from "@/components/security";
 import { ComparisonView } from "@/components/comparison-view";
 import { AnswerCard, CompareView } from "@/components/results";
@@ -471,6 +473,12 @@ function CaseDrawer({ result, runId, canReview, onClose }: { result: TestResult 
             {result.output_source === "rag_api" && (
               <RetrievedContexts contexts={result.retrieved_context} />
             )}
+            {result.case.voice_call && (
+              <section className="space-y-1">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Call recording</h4>
+                <VoiceCallView call={result.case.voice_call as unknown as VoiceCall} />
+              </section>
+            )}
             {result.trace && (
               <section className="space-y-1">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Agent trace</h4>
@@ -635,6 +643,7 @@ export function ResultsTable({ run, preset, canReview }: { run: Run; preset?: Re
   const s = snap(run);
   const cols = s.metrics ?? [];
   const rag = run.run_type === "rag";
+  const voice = run.run_type === "voice";
   const [page, setPage] = useState(1);
   const [origin, setOrigin] = useState(preset?.failure_origin ?? "");
   useEffect(() => setOrigin(preset?.failure_origin ?? ""), [preset?.failure_origin]);
@@ -749,7 +758,7 @@ export function ResultsTable({ run, preset, canReview }: { run: Run; preset?: Re
           <table className="w-full min-w-[900px] text-sm">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">Input</th>
+                <th className="px-3 py-2 font-medium">{voice ? "Call" : "Input"}</th>
                 {labels.length > 1 && <th className="px-3 py-2 font-medium">Answer</th>}
                 <th className="px-3 py-2 font-medium">Status</th>
                 {rag && <th className="px-3 py-2 font-medium">Origin</th>}
@@ -773,7 +782,15 @@ export function ResultsTable({ run, preset, canReview }: { run: Run; preset?: Re
                   className="cursor-pointer border-b align-top last:border-0 hover:bg-accent/40"
                 >
                   <td className="max-w-96 px-3 py-2.5">
-                    <span className="line-clamp-2">{r.case.input}</span>
+                    {voice && r.case.voice_call ? (
+                      // every call in a set may share the same user script: lead with the call's name
+                      <>
+                        <span className="line-clamp-1 font-medium">{(r.case.voice_call as unknown as VoiceCall).name}</span>
+                        <span className="line-clamp-1 text-xs text-muted-foreground">{r.case.input}</span>
+                      </>
+                    ) : (
+                      <span className="line-clamp-2">{r.case.input}</span>
+                    )}
                     {r.error_message && <span className="mt-1 line-clamp-1 text-xs text-warn">{r.error_message}</span>}
                   </td>
                   {labels.length > 1 && <td className="px-3 py-2.5">{r.output_label}</td>}
@@ -906,7 +923,9 @@ export function RunDetailPage() {
             ? { label: "Security Testing", to: `/p/${pid}/security?tab=scans` }
             : r.run_type === "agent"
               ? { label: "Agent Testing", to: `/p/${pid}/studio/agents?tab=runs` }
-              : { label: "Test Runs", to: `/p/${pid}/runs` },
+              : r.run_type === "voice"
+                ? { label: "Voice Testing", to: `/p/${pid}/studio/voice?tab=runs` }
+                : { label: "Test Runs", to: `/p/${pid}/runs` },
           { label: r.run_name },
         ]}
         title={

@@ -159,6 +159,11 @@ def rerun(run_id: int, db: Session = Depends(get_db), user: User = Depends(curre
 
         project, _ = require_project(db, original.project_id, user, "editor")
         run = agent_svc.create_run(db, project, agent_svc.rerun_body(original), user)
+    elif original.run_type == "voice":
+        from app.services import voice as voice_svc
+
+        project, _ = require_project(db, original.project_id, user, "editor")
+        run = voice_svc.create_run(db, project, voice_svc.rerun_body(original), user)
     else:
         run = cmp_svc.rerun(db, original, user)
     svc.enqueue_run(db, run)

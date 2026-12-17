@@ -11,6 +11,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -151,6 +152,12 @@ class TestCase(TimestampMixin, Base):
     case_metadata: Mapped[Json] = mapped_column("metadata", JSONB, default=dict)
     tags: Mapped[list[str]] = mapped_column(JSONB, default=list)
 
+    @property
+    def voice_call(self) -> Json | None:
+        """Voice runs (D33): the uploaded call (turns with clip ids) this case was made from."""
+        md = self.case_metadata or {}
+        return md.get("call") if md.get("origin") == "voice" else None
+
 
 class TestSuite(TimestampMixin, Base):
     __tablename__ = "test_suites"
@@ -173,7 +180,7 @@ class TestRun(TimestampMixin, Base):
     suite_id: Mapped[int | None] = mapped_column(ForeignKey("test_suites.id"), nullable=True)
     dataset_version_id: Mapped[int | None] = mapped_column(ForeignKey("dataset_versions.id"), nullable=True)
     run_name: Mapped[str] = mapped_column(String(300))
-    run_type: Mapped[str] = mapped_column(String(20))  # llm | rag | benchmark | security | agent
+    run_type: Mapped[str] = mapped_column(String(20))  # llm | rag | benchmark | security | agent | voice
     model_config_id: Mapped[int | None] = mapped_column(ForeignKey("model_configs.id"), nullable=True)
     prompt_id: Mapped[int | None] = mapped_column(ForeignKey("prompts.id"), nullable=True)
     judge_config_id: Mapped[int | None] = mapped_column(
@@ -207,7 +214,7 @@ class TestResult(Base):
     test_case_id: Mapped[int] = mapped_column(ForeignKey("test_cases.id", ondelete="CASCADE"))
     output_label: Mapped[str] = mapped_column(String(100), default="")  # decision D3
     source_model: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    output_source: Mapped[str] = mapped_column(String(20))  # manual | provider | rag_api | attack | agent
+    output_source: Mapped[str] = mapped_column(String(20))  # manual | provider | rag_api | attack | agent | voice
     model_output: Mapped[str | None] = mapped_column(Text, nullable=True)
     retrieved_context: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -289,6 +296,11 @@ class RagConnector(TimestampMixin, Base):
     # {"answer_path": "answer", "contexts_path": "sources[*]", "context_text_path": "text"}
     response_mapping: Mapped[Json] = mapped_column(JSONB, default=dict)
     timeout_s: Mapped[float] = mapped_column(Float, default=30.0)
+    # Auto-refreshing token auth (D32): {"enabled", "url", "method", "body_format", "token_path",
+    # "expires_in_path", "refresh_s", "header_name", "prefix"}. The token request body (credentials) is
+    # Fernet-encrypted in encrypted_token_body and never returned.
+    token_auth: Mapped[Json] = mapped_column(JSONB, default=dict, server_default="{}")
+    encrypted_token_body: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class Baseline(TimestampMixin, Base):
@@ -474,6 +486,39 @@ class AgentScenarioSet(TimestampMixin, Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     description: Mapped[str] = mapped_column(Text, default="")
     scenarios: Mapped[list[Json]] = mapped_column(JSONB, default=list)
+
+
+# ------------------------------------------------------------------ voice testing (decision D33)
+class VoiceCallSet(TimestampMixin, Base):
+    """Versioned uploaded calls: [{"key", "name", "criteria"?, "reference"?, "tags", "turns": [
+    {"role": "user" | "assistant", "text", "clip_id"?, "start_time"?, "duration"?}]}]."""
+
+    __tablename__ = "voice_call_sets"
+    __table_args__ = (UniqueConstraint("project_id", "key", "version", name="uq_voice_call_sets_key_version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(200))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    description: Mapped[str] = mapped_column(Text, default="")
+    calls: Mapped[list[Json]] = mapped_column(JSONB, default=list)
+    total_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class VoiceClip(TimestampMixin, Base):
+    """One turn's audio, normalized to 16-bit PCM WAV. Owned by its call set (deleted with it)."""
+
+    __tablename__ = "voice_clips"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    call_set_id: Mapped[int] = mapped_column(ForeignKey("voice_call_sets.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    duration_s: Mapped[float] = mapped_column(Float)
+    sample_rate: Mapped[int] = mapped_column(Integer)
+    channels: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class Export(TimestampMixin, Base):

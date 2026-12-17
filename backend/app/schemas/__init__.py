@@ -1,6 +1,8 @@
 """Pydantic request/response models (the OpenAPI schema the frontend's types are generated from)."""
 from __future__ import annotations
 
+import json
+
 from datetime import datetime
 from typing import Literal
 
@@ -407,6 +409,7 @@ class CaseOut(ORM):
     criteria: str | None
     tags: list[str] = []
     case_key: str = ""
+    voice_call: dict | None = None  # voice runs (D33): turns with clip ids for playback
 
 
 class TestResultOut(ORM):
@@ -740,14 +743,42 @@ class ResponseMapping(BaseModel):
         return self
 
 
+class TokenAuth(BaseModel):
+    """Fetch a short-lived token from a login/token endpoint before calling the API, and refresh it."""
+
+    enabled: bool = False
+    url: str = Field(default="", max_length=2000)
+    method: Literal["POST", "GET", "PUT"] = "POST"
+    body_format: Literal["json", "form"] = "json"  # form = application/x-www-form-urlencoded (OAuth)
+    token_path: str = Field(default="access_token", max_length=300)
+    expires_in_path: str = Field(default="expires_in", max_length=300)  # seconds; optional in the response
+    refresh_s: int = Field(default=240, ge=10, le=86400)  # refresh at least this often
+    header_name: str = Field(default="Authorization", max_length=100, pattern=r"^[A-Za-z0-9\-_]+$")
+    prefix: str = Field(default="Bearer ", max_length=50)
+
+    @model_validator(mode="after")
+    def _valid(self) -> TokenAuth:
+        from app.rag.connector import validate_path
+
+        if self.enabled:
+            if not self.url.startswith(("http://", "https://")):
+                raise ValueError("Token URL must start with http:// or https://")
+            if not self.token_path.strip():
+                raise ValueError("Token path is required")
+        validate_path(self.token_path)
+        validate_path(self.expires_in_path)
+        return self
+
+
 class RagConnectorBase(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     endpoint_url: str = Field(min_length=8, max_length=2000)
-    method: Literal["POST", "GET"] = "POST"
+    method: Literal["POST", "PUT", "PATCH", "GET"] = "POST"  # GET sends query parameters; the rest a JSON body
     auth_header_name: str = Field(default="", max_length=100, pattern=r"^[A-Za-z0-9\-_]*$")
     request_template: str = Field(default='{"question": "{{question}}"}', max_length=20000)
     response_mapping: ResponseMapping = Field(default_factory=ResponseMapping)
     timeout_s: float = Field(default=30.0, ge=1, le=300)
+    token_auth: TokenAuth = Field(default_factory=TokenAuth)
 
     @model_validator(mode="after")
     def _template(self):
@@ -761,12 +792,26 @@ class RagConnectorBase(BaseModel):
 
 class RagConnectorIn(RagConnectorBase):
     auth_value: str | None = Field(default=None, max_length=4000)
+    # token request body (JSON text, e.g. {"username": "...", "password": "..."}); write-only, omit to keep
+    token_body: str | None = Field(default=None, max_length=20000)
+
+    @model_validator(mode="after")
+    def _token_body(self):
+        if self.token_body:
+            try:
+                parsed = json.loads(self.token_body)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"Token request body is not valid JSON ({e.msg})") from e
+            if not isinstance(parsed, dict):
+                raise ValueError("Token request body must be a JSON object")
+        return self
 
 
 class RagConnectorPatch(RagConnectorIn):
     """Full replacement of the config; omit auth_value to keep the stored secret."""
 
     clear_auth: bool = False
+    clear_token_body: bool = False
 
 
 class RagConnectorOut(ORM):
@@ -780,6 +825,8 @@ class RagConnectorOut(ORM):
     request_template: str
     response_mapping: dict
     timeout_s: float
+    token_auth: dict = {}
+    token_body_set: bool = False
     created_at: datetime
 
 
@@ -789,6 +836,7 @@ class ConnectorTestIn(RagConnectorBase):
     project_id: int
     connector_id: int | None = None
     auth_value: str | None = Field(default=None, max_length=4000)
+    token_body: str | None = Field(default=None, max_length=20000)
     question: str = Field(min_length=1, max_length=5000)
 
 

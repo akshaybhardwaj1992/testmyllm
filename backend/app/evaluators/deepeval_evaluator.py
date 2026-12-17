@@ -122,6 +122,10 @@ class DeepEvalEvaluator(Evaluator):
         raise ValueError(f"DeepEval adapter does not implement '{metric}'")
 
     async def score(self, metric: str, inputs: EvalInputs, threshold: float | None) -> EngineScore:
+        from app.evaluators import voice
+
+        if metric in voice.CLASSES or metric == "audio_glitches":  # voice metrics (D33)
+            return await voice.score(metric, inputs, threshold, self._judge_model)
         m, case = self._build(metric, inputs, threshold)
         kwargs = {}
         if "_show_indicator" in inspect.signature(m.a_measure).parameters:

@@ -24,7 +24,7 @@ from app.core.db import session_factory
 from app.core.redact import redact
 from app.core.security import decrypt_secret
 from app.evaluators import runner
-from app.evaluators.applicability import check
+from app.evaluators.applicability import check, uses_judge
 from app.evaluators.base import EvalInputs, JudgeSettings, NormalizedMetricResult, status_for
 from app.models import JudgeCache, MetricResult, Provider, RagConnector, TestResult, TestRun
 from app.providers import openrouter
@@ -241,6 +241,15 @@ def agent_inputs(result: TestResult) -> tuple[list[dict] | None, dict | None]:
     return calls, (result.test_case.case_metadata.get("scenario") or {}).get("expectations")
 
 
+def voice_inputs(result: TestResult) -> list[dict] | None:
+    """Voice runs (D33): the call's turns with clip ids; the sha256 makes cache keys content-addressed."""
+    if result.output_source != "voice":
+        return None
+    call = result.test_case.case_metadata.get("call") or {}
+    return [{"role": t["role"], "text": t.get("text") or "", "clip_id": t.get("clip_id"), "sha256": t.get("sha256"),
+             "start_time": t.get("start_time")} for t in call.get("turns", [])]
+
+
 async def _process(result_id: int) -> None:
     db = session_factory()()
     try:
@@ -326,14 +335,20 @@ async def _process_in(db: Session, result_id: int) -> None:
         # Live RAG is judged on what the application actually retrieved, never on uploaded context.
         context = result.retrieved_context if result.output_source == "rag_api" else case.provided_context
         tools_called, expectations = agent_inputs(result)
+        question = case.input
+        if result.output_source == "voice":  # D33: the user transcript ('' if the call has none), not the label
+            from app.services.voice import user_transcript
+
+            question = user_transcript(case.case_metadata.get("call") or {"turns": []})
         inputs = EvalInputs(
-            question=case.input,
+            question=question,
             response=result.model_output,
             reference=case.expected_output,
             context=context,
             criteria=case.criteria,
             tools_called=tools_called,
             expectations=expectations,
+            voice_turns=voice_inputs(result),
         )
         plan = [(m["metric"], m["engine"], m["threshold"]) for m in run.config_snapshot["metrics"]]
         engines = {e for _, e, _ in plan}
@@ -364,7 +379,7 @@ async def _process_in(db: Session, result_id: int) -> None:
                         _save(db, result, run, runner.not_applicable(metric, engine, ev.version(), threshold, rep, why or ""))
                         continue
                     key = runner.cache_key(engine, ev.version(), metric, judge, inputs, rep)
-                    if run.use_cache:
+                    if run.use_cache and uses_judge(metric, engine):  # deterministic metrics are never cached
                         base = runner.not_applicable(metric, engine, ev.version(), threshold, rep, "")
                         base.judge_model, base.judge_config = judge.model, judge.public_config()
                         hit = _cached(db, key, base)
@@ -379,7 +394,7 @@ async def _process_in(db: Session, result_id: int) -> None:
 
                 for fut in asyncio.as_completed([one(*p) for p in pending]):
                     key, n = await fut
-                    if _save(db, result, run, n) and run.use_cache:
+                    if _save(db, result, run, n) and run.use_cache and uses_judge(n.metric, n.engine):
                         _store_cache(db, key, n)
         finally:
             for ev in evaluators.values():

@@ -124,7 +124,9 @@ async def safe_request(
         try:
             if resp.is_redirect and resp.headers.get("location"):
                 current = urljoin(current, resp.headers["location"])
-                if resp.status_code in (301, 302, 303):  # browsers switch to GET; so do we
+                # Fetch/HTTP semantics: 303 always becomes GET; 301/302 turn only POST into GET.
+                # 307/308 (and 301/302 for PUT/PATCH) keep the method and body.
+                if (resp.status_code == 303 and m not in ("GET", "HEAD")) or (resp.status_code in (301, 302) and m == "POST"):
                     m, body = "GET", None
                 continue
             chunks, size = [], 0

@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   Bot,
   Boxes,
   Database,
@@ -39,6 +40,7 @@ export const NAV: NavGroup[] = [
       { label: "RAG Evaluation", path: "studio/rag", icon: FlaskConical },
       { label: "Model Comparison", path: "studio/compare", icon: Scale },
       { label: "Agent Testing", path: "studio/agents", icon: Bot },
+      { label: "Voice Testing", path: "studio/voice", icon: AudioLines },
     ],
   },
   {
